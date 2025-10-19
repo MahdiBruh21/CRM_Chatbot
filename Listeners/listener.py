@@ -1,3 +1,4 @@
+
 import json
 import select
 import psycopg2
@@ -13,10 +14,9 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from components.database import get_db_connection
 from components.models import initialize_models
-from flow.pipeline import rag_pipeline
+from flow.flowpipeline import rag_pipeline
 from memory_manager.summary_memory import SessionSummaryMemory
 from memory_manager.entity_memory import ClientEntityExtractor
-
 
 class ConversationListener:
     def __init__(self):
@@ -55,26 +55,33 @@ class ConversationListener:
         except Exception as e:
             print(f"❌ Error checking table structure: {e}")
 
-    def process_new_message(self, session_id):
+    def process_new_message(self, id):
         """Process a new message in the conversation history"""
         try:
-            print(f"📝 Processing messages for session ID: {session_id}")
+            print(f"📝 Processing messages for session ID: {id}")
 
-            # Fetch the latest conversation data for the session - use correct table name
+            # Fetch the latest conversation data using id
             self.data_cursor.execute(
-                "SELECT history, summary, client_info FROM conversation_session WHERE id = %s;",
-                (session_id,)
+                "SELECT history, summary, client_info, is_rag_processed, session_id FROM conversation_session WHERE id = %s;",
+                (id,)
             )
             result = self.data_cursor.fetchone()
 
             if not result or not result[0]:
-                print(f"⚠️ No history found for session {session_id}")
+                print(f"⚠️ No history found for session ID: {id}")
                 return
 
             history = result[0]
             current_summary = result[1] or ""
+            is_rag_processed = result[3]
+            session_id = result[4]
 
-            # FIX: Handle client_info whether it's already a dict or a JSON string
+            # Skip if already processed by RAG
+            if is_rag_processed:
+                print(f"⏭️ Session ID {id} (session_id: {session_id}) already processed by RAG, skipping")
+                return
+
+            # Handle client_info
             if result[2]:
                 if isinstance(result[2], dict):
                     client_info = result[2]
@@ -88,7 +95,7 @@ class ConversationListener:
             else:
                 client_info = {}
 
-            print(f"📚 Found {len(history)} messages in history")
+            print(f"📚 Found {len(history)} messages in history for session_id: {session_id}")
 
             # Check if the last message is from a user and needs a response
             if history and len(history) > 0 and history[-1]["role"] == "user":
@@ -103,14 +110,14 @@ class ConversationListener:
                 # Extract client info from conversation
                 updated_client_info = self.entity_extractor.extract_entities(history)
 
-                # Merge new client info with existing info (keeping existing values if not None)
+                # Merge new client info with existing info
                 for key, value in updated_client_info.items():
                     if value is not None:
                         client_info[key] = value
 
                 print(f"👤 Updated client info: {client_info}")
 
-                # Generate response using our RAG pipeline
+                # Generate response using RAG pipeline
                 response = rag_pipeline(
                     user_message,
                     self.client,
@@ -129,20 +136,20 @@ class ConversationListener:
                 # Add response to history
                 history.append(chatbot_message)
 
-                # Update the database with new history, summary and client info - use correct table name
+                # Update the database with new history, summary, client info, and is_rag_processed
                 self.data_cursor.execute(
-                    "UPDATE conversation_session SET history = %s, summary = %s, client_info = %s WHERE id = %s;",
-                    (json.dumps(history), conversation_summary, json.dumps(client_info), session_id)
+                    "UPDATE conversation_session SET history = %s, summary = %s, client_info = %s, is_rag_processed = TRUE WHERE id = %s;",
+                    (json.dumps(history), conversation_summary, json.dumps(client_info), id)
                 )
                 self.data_conn.commit()
 
-                print(f"📤 Response added to session {session_id}: {response[:50]}...")
-                print(f"💾 Updated summary and client info")
+                print(f"📤 Response added to session ID {id} (session_id: {session_id}): {response[:50]}...")
+                print(f"💾 Updated summary, client info, and is_rag_processed")
             else:
-                print("⏭️ Last message is not from user or history is empty")
+                print(f"⏭️ Last message is not from user or history is empty for session_id: {session_id}")
 
         except Exception as e:
-            print(f"❌ Error processing message: {e}")
+            print(f"❌ Error processing message for session ID {id}: {e}")
             import traceback
             traceback.print_exc()
             self.data_conn.rollback()
@@ -171,12 +178,13 @@ class ConversationListener:
                     except json.JSONDecodeError:
                         print(f"⚠️ Invalid JSON payload: {notify.payload}")
 
-                    session_id = payload.get('session_id')
+                    # Try 'id' first, then 'session_id' if 'id' is missing
+                    session_id = payload.get('id') or payload.get('session_id')
 
                     if session_id:
                         self.process_new_message(session_id)
                     else:
-                        print(f"⚠️ Missing session_id in payload: {payload}")
+                        print(f"⚠️ Missing id in payload: {payload}")
             except Exception as e:
                 print(f"❌ Error in listener loop: {e}")
                 import traceback
@@ -194,7 +202,6 @@ class ConversationListener:
             self.conn.close()
         print("🔌 Listener connections closed.")
 
-
 if __name__ == "__main__":
     try:
         print("🚀 Starting Conversation Listener")
@@ -205,7 +212,6 @@ if __name__ == "__main__":
     except Exception as e:
         print(f"❌ Error in listener: {e}")
         import traceback
-
         traceback.print_exc()
     finally:
         if 'listener' in locals():

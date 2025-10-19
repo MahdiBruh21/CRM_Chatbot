@@ -13,21 +13,21 @@ def rag_pipeline(user_query, client, llm, conversation_summary="", client_info=N
         if client_info is None:
             client_info = {
                 "clientId": None,
-                "clientAddress": None,
-                "clientComplaint": None,
+                "clientEmailAddress": None,
+                "clientRequest": None,
                 "clientPhoneNumber": None
             }
         
         # Format client info for prompt
         client_info_str = "\n".join([f"- {key}: {value}" for key, value in client_info.items() if value])
         if not client_info_str:
-            client_info_str = "Aucune information client disponible"
+            client_info_str = "No client info available!"
             
         # Récupération des produits similaires
         similar_products = search_similar_products(user_query, client, cur, top_k=3)
         
         if not similar_products:
-            return "⚠️ Aucun produit trouvé dans la base de données."
+            return "⚠️ No similar product found in DB."
         
         # Création du contexte
         context = "\n".join([f"- {product}" for product in similar_products])
@@ -50,4 +50,4 @@ def rag_pipeline(user_query, client, llm, conversation_summary="", client_info=N
         return response
         
     except Exception as e:
-        return f"Erreur dans le pipeline RAG: {e}"
+        return f"RAG Pipeline Error: {e}"

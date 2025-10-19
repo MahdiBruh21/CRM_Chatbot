@@ -7,8 +7,8 @@ def main():
     """Initialize and start the conversation agent"""
     load_dotenv()
     
-    print("🚀 Starting Bradai Conversation Agent")
-    print("👂 Initializing listener for database changes...")
+    print("Starting SphynxCRM Conversation Agent")
+    print("Initializing listener for database changes...")
     
     try:
         listener = ConversationListener()

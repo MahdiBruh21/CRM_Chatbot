@@ -7,7 +7,7 @@ def get_db_connection():
     load_dotenv()
     
     conn = psycopg2.connect(
-        dbname=os.getenv("DB_NAME", "NewBase"),
+        dbname=os.getenv("DB_NAME", "crm_project"),
         user=os.getenv("DB_USER", "postgres"),
         password=os.getenv("DB_PASSWORD", "postgres"),
         host=os.getenv("DB_HOST", "localhost"),

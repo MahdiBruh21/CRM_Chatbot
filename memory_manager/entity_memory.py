@@ -12,8 +12,8 @@ class ClientEntityExtractor:
         # Default empty client info
         client_info = {
             "clientId": None,
-            "clientAddress": None,
-            "clientComplaint": None,
+            "clientEmailAddress": None,
+            "clientRequest": None,
             "clientPhoneNumber": None
         }
         
@@ -24,15 +24,15 @@ class ClientEntityExtractor:
         extraction_prompt = f"""
         Based on this conversation, extract the following client information if present:
         - Client ID/Name
-        - Client Address
-        - Client Complaint or Issue
+        - Client Email Address
+        - Client Request
         - Client Phone Number
         
         Conversation:
         {full_conversation}
         
-        Respond in JSON format with these fields: clientId, clientAddress, clientComplaint, clientPhoneNumber.
-        Leave fields as null if the information is not present.
+        Respond in JSON format with these fields: clientId, clientEmailAddress, clientRequest, clientPhoneNumber.
+        No other fields are allowed, only the 4 mentioned.
         """
         
         try:
@@ -65,12 +65,12 @@ class ClientEntityExtractor:
                             client_info["clientPhoneNumber"] = phone_match.group(1).strip()
                     
                     # Basic address detection
-                    address_indicators = ["live in", "address is", "located in"]
+                    address_indicators = ["contacted by", "email address is", "mailing"]
                     for indicator in address_indicators:
                         if indicator in full_conversation.lower():
                             address_context = full_conversation.lower().split(indicator)[1].split("\n")[0]
                             if address_context and len(address_context) < 100:
-                                client_info["clientAddress"] = address_context.strip()
+                                client_info["clientEmailAddress"] = address_context.strip()
                                 break
         
         except Exception as e:

@@ -10,7 +10,7 @@ def diagnose_database():
         # Connexion
         print("🔌 Connexion à la base de données...")
         conn = psycopg2.connect(
-            dbname="NewBase",
+            dbname="crm_project",
             user="postgres",
             password="postgres",
             host="localhost",

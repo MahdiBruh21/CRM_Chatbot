@@ -15,7 +15,7 @@ client = AzureOpenAI(
 
 # --- Connexion à PostgreSQL ---
 conn = psycopg2.connect(
-    dbname="NewBase",
+    dbname="crm_project",
     user="postgres",
     password="postgres",
     host="localhost",
